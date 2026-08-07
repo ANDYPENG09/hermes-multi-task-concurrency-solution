@@ -109,16 +109,22 @@ print(type(host).__name__)                  # expect: NoopRelayRuntime
 
 ### 4.4 Concurrency Stress Test
 
-`relay_conc_test.py` — 8 threads × 3 sessions × 30 rounds of concurrent `acquire_conversation` → `begin_turn` → `end_turn`:
+[`relay_conc_test.py`](relay_conc_test.py) (included in this repo) — 8 threads × 3 sessions × 30 rounds of concurrent `begin_turn` → `end_turn`. Run it with `HERMES_SRC` pointing at the Hermes source (or with Hermes installed as a package):
 
 ```
-=== Noop concurrency stress test ===
-threads=8, rounds/thread=30, completed turns=240, elapsed=0.06s
-errors: 0
-✅ all concurrent turns completed; no scope-stack conflicts
+HERMES_SRC=/path/to/hermes-source python relay_conc_test.py 30 8
 ```
 
-Same test on 0.6.0 / 0.7.1: **fails on round 1** (all sessions).
+- **With the real `nemo_relay` (0.6.0 / 0.7.1)**: the host constructs and the test **fails on round 1** (all sessions) — the scope-stack conflict reproduced.
+- **With the Noop placeholder active (this solution)**: `nemo_relay` cannot be imported, so `RelayRuntime` cannot construct — there is no scope stack to stress and the conflict is impossible by construction. The script detects the degraded runtime and exits cleanly:
+
+```
+[info] nemo_relay import FAILED (expected under the Noop placeholder) -> relay degraded to Noop
+[info] RelayRuntime unavailable (ImportError: nemo-relay disabled by design: ...)
+[info] relay degraded to Noop -> no scope stack to stress; conflict impossible by construction.
+```
+
+Verify the degradation itself with the snippet in §4.3 (expect `NoopRelayRuntime`).
 
 ## 5. Deployment Examples
 
