@@ -36,7 +36,7 @@ Hermes is *designed* for concurrent sessions (each session runs its own agent th
 
 ## 3. Why Upgrading nemo-relay Does NOT Fix It
 
-A stress test (6 threads × 3 sessions × 40 rounds, simulating concurrent `begin_turn`/`end_turn`) was run against both versions:
+A stress test (6 threads sharing 3 sessions, 40 rounds per thread, simulating concurrent `begin_turn`/`end_turn`) was run against both versions:
 
 | nemo-relay version | Result |
 |--------------------|--------|
@@ -109,22 +109,15 @@ print(type(host).__name__)                  # expect: NoopRelayRuntime
 
 ### 4.4 Concurrency Stress Test
 
-[`relay_conc_test.py`](relay_conc_test.py) (included in this repo) — 8 threads × 3 sessions × 30 rounds of concurrent `begin_turn` → `end_turn`. Run it with `HERMES_SRC` pointing at the Hermes source (or with Hermes installed as a package):
+[`relay_conc_test.py`](relay_conc_test.py) (included in this repo) — 8 threads sharing 3 sessions, 30 rounds per thread (240 turns) of concurrent `begin_turn` → `end_turn`. Run it with `HERMES_SRC` pointing at the Hermes source (or with Hermes installed as a package):
 
 ```
 HERMES_SRC=/path/to/hermes-source python relay_conc_test.py 30 8
 ```
 
-- **With the real `nemo_relay` (0.6.0 / 0.7.1)**: the host constructs and the test **fails on round 1** (all sessions) — the scope-stack conflict reproduced.
-- **With the Noop placeholder active (this solution)**: `nemo_relay` cannot be imported, so `RelayRuntime` cannot construct — there is no scope stack to stress and the conflict is impossible by construction. The script detects the degraded runtime and exits cleanly:
-
-```
-[info] nemo_relay import FAILED (expected under the Noop placeholder) -> relay degraded to Noop
-[info] RelayRuntime unavailable (ImportError: nemo-relay disabled by design: ...)
-[info] relay degraded to Noop -> no scope stack to stress; conflict impossible by construction.
-```
-
-Verify the degradation itself with the snippet in §4.3 (expect `NoopRelayRuntime`).
+- A live run succeeds only when every requested turn completes. Worker errors and runtime initialization failures return a nonzero exit status.
+- If the relay import fails, the script checks the registry as in §4.3. A verified `NoopRelayRuntime` reports `[skip]` and exits zero. No scope-stack test runs in that case.
+- Run `python -m unittest test_relay` to exercise the runner with in-memory doubles, without a Hermes installation.
 
 ## 5. Deployment Examples
 
